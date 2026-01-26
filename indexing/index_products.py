@@ -1,4 +1,3 @@
-
 from elasticsearch import Elasticsearch
 from db import get_pg_connection
 from category_normalizer import normalize_category
@@ -13,6 +12,9 @@ load_dotenv()
 
 ELASTIC_USERNAME = "elastic"
 ELASTIC_PASSWORD = os.getenv("ELASTIC_PASSWORD")
+TABLE_NAME=os.getenv('TABLE_NAME')
+INDEX_NAME = os.environ['INDEX_NAME']
+
 
 es = Elasticsearch(
     "https://localhost:9200",
@@ -20,7 +22,6 @@ es = Elasticsearch(
     verify_certs=False  # local self-signed cert
 )
 
-INDEX_NAME = os.environ['INDEX_NAME']
 
 conn = get_pg_connection()
 cur = conn.cursor()
@@ -40,7 +41,7 @@ cur.execute("""
         star_rating,
         image_url,
         product_url
-    FROM ecommerce_products_mini
+    FROM {TABLE_NAME}
 """)
 
 rows = cur.fetchall()
@@ -80,7 +81,7 @@ for row in rows:
         "category": safe(category),
         "colour": safe(colour),
 
-        # ✅ Normalized fields (FILTERS)
+        # Normalized fields (FILTERS)
         "brand_normalized": safe(brand.lower()) if brand else None,
         "category_normalized": safe(normalize_category(category)),
         "colour_normalized": safe(colour.lower()) if colour else None,

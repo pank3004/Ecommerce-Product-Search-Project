@@ -196,7 +196,7 @@ def hybrid_search(
 
     body = {
         "size": size,
-        # "min_score": 3.0,
+        "min_score": 2.0,
         "query": {
             "bool": {
                 "filter": filters,
