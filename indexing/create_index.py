@@ -18,14 +18,14 @@ es = Elasticsearch(
 
 # Test connection
 if es.ping():
-    print("✅ Connected to Elasticsearch")
+    print("Connected to Elasticsearch")
 else:
-    print("❌ Elasticsearch connection failed")
+    print("Elasticsearch connection failed")
 
-# ⚠️ DELETE index if exists (IMPORTANT when changing mapping)
+# DELETE index if exists (IMPORTANT when changing mapping)
 if es.indices.exists(index=INDEX_NAME):
     es.indices.delete(index=INDEX_NAME)
-    print(f"🗑️ Deleted existing index `{INDEX_NAME}`")
+    print(f"Deleted existing index `{INDEX_NAME}`")
 
 # Final index mapping (PRODUCTION-GRADE)
 mapping = {
@@ -77,7 +77,7 @@ mapping = {
 
 # Create index
 es.indices.create(index=INDEX_NAME, body=mapping)
-print(f"✅ Index `{INDEX_NAME}` created successfully")
+print(f"Index `{INDEX_NAME}` created successfully")
 
 
 

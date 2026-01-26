@@ -4,6 +4,7 @@ import os
 import re
 from dotenv import load_dotenv
 from rapidfuzz import process, fuzz
+from indexing.category_normalizer import CATEGORY_MAP
 
 load_dotenv()
 
@@ -38,11 +39,45 @@ def resolve_brand_fuzzy(query: str, threshold: int = 80) -> str | None:
 
 
 # -----------------------------
+# CATEGORY RESOLUTION (QUERY INTENT)
+# -----------------------------
+
+# def resolve_category_from_query(query: str, threshold: int = 80) -> str | None:
+#     q = query.lower()
+
+#     best_category = None
+#     best_score = 0
+
+#     for canonical, variants in CATEGORY_MAP.items():
+#         # 1️⃣ Score canonical name
+#         canonical_text = canonical.replace("_", " ")
+#         score = fuzz.partial_ratio(q, canonical_text)
+
+#         if score > best_score:
+#             best_score = score
+#             best_category = canonical
+
+#         # 2️⃣ Score all variants
+#         for v in variants:
+#             v_score = fuzz.partial_ratio(q, v.lower())
+
+#             if v_score > best_score:
+#                 best_score = v_score
+#                 best_category = canonical
+
+#     # 3️⃣ Apply threshold
+#     if best_score >= threshold:
+#         return best_category
+
+#     return None
+
+
+
+# -----------------------------
 # PRICE EXTRACTION
 # -----------------------------
 
 def extract_max_price(query: str) -> float | None:
-    # under 5000, below 5000, less than 5000, upto 5000
     m = re.search(r'(under|below|less than|upto|up to)\s*₹?\s*(\d+)', query.lower())
     if m:
         return float(m.group(2))
@@ -50,7 +85,6 @@ def extract_max_price(query: str) -> float | None:
 
 
 def extract_min_price(query: str) -> float | None:
-    # above 300, over 300, more than 300, greater than 300
     m = re.search(r'(above|over|more than|greater than)\s*₹?\s*(\d+)', query.lower())
     if m:
         return float(m.group(2))
@@ -58,12 +92,13 @@ def extract_min_price(query: str) -> float | None:
 
 
 # -----------------------------
-# CLEAN QUERY (REMOVE FILTER TEXT)
+# CLEAN QUERY (REMOVE FILTER WORDS)
 # -----------------------------
 
 def clean_query(
     query: str,
     brand: str | None,
+    # category: str | None,
     max_price: float | None,
     min_price: float | None
 ) -> str:
@@ -71,6 +106,9 @@ def clean_query(
 
     if brand:
         q = q.replace(brand.lower(), "")
+
+    # if category:
+    #     q = q.replace(category.lower(), "")
 
     if max_price:
         q = re.sub(
@@ -90,7 +128,7 @@ def clean_query(
 
 
 # -----------------------------
-# HYBRID SEARCH
+# HYBRID SEARCH (PRODUCTION)
 # -----------------------------
 
 def hybrid_search(
@@ -98,6 +136,7 @@ def hybrid_search(
     max_price: float | None = None,
     min_price: float | None = None,
     brand: str | None = None,
+    # category: str | None=None, 
     size: int = 10
 ):
     # -----------------------------
@@ -105,6 +144,7 @@ def hybrid_search(
     # -----------------------------
 
     resolved_brand = brand.lower() if brand else resolve_brand_fuzzy(query)
+    # resolved_category = category.lower() if category else resolve_category_from_query(query)
 
     resolved_max_price = max_price if max_price else extract_max_price(query)
     resolved_min_price = min_price if min_price else extract_min_price(query)
@@ -112,16 +152,18 @@ def hybrid_search(
     cleaned_query = clean_query(
         query,
         resolved_brand,
+        # resolved_category,
         resolved_max_price,
         resolved_min_price
     )
 
-    print("🧠 Query Understanding:")
-    print("  Original Query:", query)
-    print("  Resolved Brand:", resolved_brand)
-    print("  Resolved Min Price:", resolved_min_price)
-    print("  Resolved Max Price:", resolved_max_price)
-    print("  Cleaned Query:", cleaned_query)
+    print("🧠 Query Understanding")
+    print("  Original Query:   ", query)
+    print("  Resolved Brand:   ", resolved_brand)
+    # print("  Resolved Category:", resolved_category)
+    print("  Resolved Min ₹:   ", resolved_min_price)
+    print("  Resolved Max ₹:   ", resolved_max_price)
+    print("  Cleaned Query:    ", cleaned_query)
 
     # -----------------------------
     # 2. Embedding
@@ -131,7 +173,7 @@ def hybrid_search(
     print(f"🔢 Vector dimension: {len(query_vector)}")
 
     # -----------------------------
-    # 3. Strict Filters
+    # 3. Strict Filters (BUSINESS LOGIC)
     # -----------------------------
 
     filters = []
@@ -145,12 +187,16 @@ def hybrid_search(
     if resolved_brand:
         filters.append({"term": {"brand_normalized": resolved_brand}})
 
+    # if resolved_category:
+    #     filters.append({"term": {"category_normalized": resolved_category}})
+
     # -----------------------------
-    # 4. Hybrid Query (PRODUCTION)
+    # 4. Hybrid Query (BM25 + Vector)
     # -----------------------------
 
     body = {
         "size": size,
+        # "min_score": 3.0,
         "query": {
             "bool": {
                 "filter": filters,
@@ -158,8 +204,7 @@ def hybrid_search(
                     {
                         "multi_match": {
                             "query": cleaned_query,
-                            "fields": ["title", "product_details"],
-                            # "boost": 2
+                            "fields": ["title", "product_details"]
                         }
                     },
                     {
@@ -167,17 +212,20 @@ def hybrid_search(
                             "field": "embedding",
                             "query_vector": query_vector,
                             "k": 200,
-                            "num_candidates": 300
+                            "num_candidates": 500,
+                            # "boost": 2.0
                         }
                     }
-                ],
-                "minimum_should_match": 1
+                ]
+                # Business filters (DO NOT affect score)
+                
+                # Semantic reranking
+                
             }
         }
     }
 
     return es.search(index=INDEX_NAME, body=body)
-
 
 
 

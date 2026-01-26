@@ -1,11 +1,13 @@
 
 from elasticsearch import Elasticsearch
 from db import get_pg_connection
+from category_normalizer import normalize_category
 from embeddings import embed_text
 from preprocess import preprocess
 import math
 import os
 from dotenv import load_dotenv
+
 
 load_dotenv()
 
@@ -52,6 +54,7 @@ def safe(v):
     return v
 
 
+
 for row in rows:
     (
         product_id, title, product_details, brand, category, colour,
@@ -59,10 +62,11 @@ for row in rows:
         image_url, product_url
     ) = row
 
-    # ✅ CLEAN embedding text (NO BRAND — brand is a FILTER, not semantic)
+    # CLEAN embedding text (NO BRAND — brand is a FILTER, not semantic)
     embedding_text = preprocess(
         f"{safe(title)} {safe(product_details)} "
-        f"Category {safe(category)} Colour {safe(colour)}"
+        f"Category {safe(normalize_category(category))}. "
+        f"Colour {safe(colour)}"
     )
 
     doc = {
@@ -78,7 +82,7 @@ for row in rows:
 
         # ✅ Normalized fields (FILTERS)
         "brand_normalized": safe(brand.lower()) if brand else None,
-        "category_normalized": safe(category.lower()) if category else None,
+        "category_normalized": safe(normalize_category(category)),
         "colour_normalized": safe(colour.lower()) if colour else None,
 
         "size": safe(size),
@@ -96,7 +100,7 @@ for row in rows:
 
     es.index(index=INDEX_NAME, id=product_id, document=doc)
 
-print("✅ Indexing completed successfully")
+print("Indexing completed successfully")
 
 
 

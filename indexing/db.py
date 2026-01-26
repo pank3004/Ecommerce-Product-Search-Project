@@ -1,6 +1,9 @@
 import psycopg2
 from psycopg2.extras import execute_values
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 POSTGRES_PASSWORD=os.getenv('POSTGRES_PASSWORD')
 
