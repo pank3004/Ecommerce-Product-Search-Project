@@ -8,3 +8,5 @@ langchain
 langgraph
 
 langchain-cerebras
+
+locust

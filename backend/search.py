@@ -49,7 +49,7 @@ def resolve_brand_fuzzy(query: str, threshold: int = 80) -> str | None:
 #     best_score = 0
 
 #     for canonical, variants in CATEGORY_MAP.items():
-#         # 1️⃣ Score canonical name
+#         # Score canonical name
 #         canonical_text = canonical.replace("_", " ")
 #         score = fuzz.partial_ratio(q, canonical_text)
 
@@ -57,7 +57,7 @@ def resolve_brand_fuzzy(query: str, threshold: int = 80) -> str | None:
 #             best_score = score
 #             best_category = canonical
 
-#         # 2️⃣ Score all variants
+#         #Score all variants
 #         for v in variants:
 #             v_score = fuzz.partial_ratio(q, v.lower())
 
@@ -65,7 +65,7 @@ def resolve_brand_fuzzy(query: str, threshold: int = 80) -> str | None:
 #                 best_score = v_score
 #                 best_category = canonical
 
-#     # 3️⃣ Apply threshold
+#     # Apply threshold
 #     if best_score >= threshold:
 #         return best_category
 
@@ -123,6 +123,14 @@ def clean_query(
             '',
             q
         )
+
+    GENDER_PHRASES = ["for men", "for women","for man","for woman","men","man","women","woman","mens","womens", "for me", "me", "for boys", 
+                      "for girls", "for boy", "for girl", "boys", "girls", "boy", "girl", "for wedding", "for weddings", "wedding"]
+
+    for phrase in GENDER_PHRASES:
+        # word boundary safe replace
+        q = re.sub(rf"\b{re.escape(phrase)}\b", "", q)
+
 
     return " ".join(q.split())
 
